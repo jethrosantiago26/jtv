@@ -1,0 +1,72 @@
+<?php
+// Create this as a new file called debug_server.php
+// This will help you identify the memory issue in server.php
+
+// First, increase memory limits
+ini_set('memory_limit', '1024M');
+set_time_limit(300);
+
+// Enable error reporting
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+
+// Function to display memory usage
+function display_memory_usage() {
+    $mem_usage = memory_get_usage(true);
+    if ($mem_usage < 1024) {
+        echo $mem_usage." bytes";
+    } elseif ($mem_usage < 1048576) {
+        echo round($mem_usage/1024,2)." KB";
+    } else {
+        echo round($mem_usage/1048576,2)." MB";
+    }
+}
+
+echo "<h2>Starting Memory Usage:</h2>";
+display_memory_usage();
+echo "<hr>";
+
+// Include the server file but stop execution right after each major section
+// This will help identify which part is causing the memory issue
+
+echo "<h2>Including server.php up to line 50:</h2>";
+// Include only the first 50 lines (adjust as needed)
+$lines = file('server.php');
+$file_content = "";
+for ($i = 0; $i < min(50, count($lines)); $i++) {
+    $file_content .= $lines[$i];
+}
+eval($file_content);
+display_memory_usage();
+echo "<hr>";
+
+echo "<h2>Including server.php up to line 100:</h2>";
+$file_content = "";
+for ($i = 0; $i < min(100, count($lines)); $i++) {
+    $file_content .= $lines[$i];
+}
+eval($file_content);
+display_memory_usage();
+echo "<hr>";
+
+echo "<h2>Including server.php up to line 150:</h2>";
+$file_content = "";
+for ($i = 0; $i < min(150, count($lines)); $i++) {
+    $file_content .= $lines[$i];
+}
+eval($file_content);
+display_memory_usage();
+echo "<hr>";
+
+// Checking the problematic line (around 158)
+echo "<h2>Problematic section (lines 151-160):</h2>";
+echo "<code>";
+for ($i = 150; $i < min(160, count($lines)); $i++) {
+    echo htmlspecialchars($lines[$i]) . "<br>";
+}
+echo "</code>";
+echo "<hr>";
+
+echo "<h2>Final Memory Usage:</h2>";
+display_memory_usage();
+?>

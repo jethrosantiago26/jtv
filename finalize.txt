@@ -1,0 +1,165 @@
+<?php 
+if (session_status() == PHP_SESSION_NONE) {
+    session_start();
+}
+include('db_connection.php'); // Ensure this file contains $conn for database connection
+
+$user_id = $_SESSION['user_id']; // Ensure user session is available
+$product_name = $_POST['product_name']; // From checkout form
+$total_amount = $_POST['total_amount']; // Total price
+$payment_method = $_POST['payment_method']; // Payment method (Cash, Card, etc.)
+
+// Insert the order into the database
+$sql = "INSERT INTO orders (user_id, name, total_amount, payment_method, order_date, status) 
+        VALUES (?, ?, ?, ?, NOW(), 'Pending')";
+
+$stmt = $conn->prepare($sql);
+$stmt->bind_param("isds", $user_id, $product_name, $total_amount, $payment_method);
+
+if ($stmt->execute()) {
+    echo "Order successfully saved!";
+} else {
+    die("Error inserting order: " . $stmt->error);
+}
+
+$stmt->close();
+$conn->close();
+
+if (!isset($_SESSION['username'])) {
+    $_SESSION['msg'] = "You must log in first";
+    header('location: login.php');
+    exit();
+}
+
+// Logout user
+if (isset($_GET['logout'])) {
+    session_destroy();
+    unset($_SESSION['username']);
+    header("location: login.php");
+    exit();
+}
+
+// Ensure payment method is selected
+if (isset($_POST['payment_method'])) {
+    $_SESSION['payment_method'] = $_POST['payment_method'];
+} else {
+    $_SESSION['error'] = "Please select a payment method.";
+    header("Location: checkout.php");
+    exit();
+}
+
+// Calculate total amount
+$total = 0;
+if (isset($_SESSION['cart'])) {
+    foreach ($_SESSION['cart'] as $cart_item) {
+        $total += $cart_item['price'] * $cart_item['quantity'];
+    }
+}
+
+// Set delivery time if not already set
+// Set delivery time to 2-5 days from the current date
+if (!isset($_SESSION['delivery_time'])) {
+    $min_days = 7;
+    $max_days = 45;
+    $_SESSION['delivery_time'] = rand($min_days, $max_days) . " days";
+}
+
+// Retrieve order details
+$delivery_time = $_SESSION['delivery_time'];
+$order_total = $total; // Set order total
+$payment_method = $_SESSION['payment_method'];
+
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" type="text/css" href="style.css"> 
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Navigation Bar -->
+<nav class="navbar navbar-expand-lg" style="background-color: white; border-bottom: 2px solid #ddd;">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="index.php">
+            <img src="images/jtv.png" alt="KFC Logo" id="logo" style="width: 500px; height: auto;">
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto custom-navbar">
+                <li class="nav-item">
+                    <a class="nav-link" href="index.php">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="menu.php">Product</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="contact.php">Support</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <h1 class="fw-bold display-4 text-center">Payment Successful</h1>
+
+    <div class="card p-4 mt-3">
+        <h3 class="text-center">Thank You for Your Order!</h3>
+        <p class="text-center">Your order has been successfully placed.</p>
+
+        <hr>
+        <h4>Order Summary:</h4>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (isset($_SESSION['cart'])): ?>
+                    <?php foreach ($_SESSION['cart'] as $cart_item): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($cart_item['name']); ?></td>
+                            <td>&#8369;<?= number_format($cart_item['price'], 2); ?></td>
+                            <td><?= $cart_item['quantity']; ?></td>
+                            <td>&#8369;<?= number_format($cart_item['price'] * $cart_item['quantity'], 2); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+        
+        <h3 class="text-end">Total: &#8369;<?= number_format($order_total, 2); ?></h3>
+        <h5 class="text-primary text-center">
+            Estimated Delivery Time: <?= htmlspecialchars($_SESSION['delivery_time']) ?>
+        </h5>
+    </div>
+
+    <a href="index.php" class="btn btn-primary mt-3">Back to Home</a>
+</div>
+
+<footer class="bg-dark text-white text-center py-3 mt-4">
+    <p>&copy; Live in J T V.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
+<?php
+// Clear session data after displaying
+unset($_SESSION['cart']);
+unset($_SESSION['order_total']);
+unset($_SESSION['payment_method']);
+unset($_SESSION['delivery_time']);
+?>
